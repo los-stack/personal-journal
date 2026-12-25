@@ -30,13 +30,17 @@ import { TagInput } from "./tag-input";
 
 interface EntryEditorProps {
   onSuccess?: () => void;
+  initialExpanded?: boolean;
 }
 
 const maxTitleLength = 120;
 const maxContentLength = 10000;
 
-export function EntryEditor({ onSuccess }: EntryEditorProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+export function EntryEditor({
+  onSuccess,
+  initialExpanded = false,
+}: EntryEditorProps) {
+  const [isExpanded, setIsExpanded] = useState(initialExpanded);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
@@ -59,7 +63,6 @@ export function EntryEditor({ onSuccess }: EntryEditorProps) {
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("new") === "1") {
-      setIsExpanded(true);
       params.delete("new");
       const query = params.toString();
       window.history.replaceState(
