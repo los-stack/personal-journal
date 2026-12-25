@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 interface AccountSettingsProps {
   displayName: string;
   email: string;
+  isDemoAccount?: boolean;
 }
 
 interface FormFeedback {
@@ -113,7 +114,11 @@ function SettingsSection({
   );
 }
 
-export function AccountSettings({ displayName, email }: AccountSettingsProps) {
+export function AccountSettings({
+  displayName,
+  email,
+  isDemoAccount = false,
+}: AccountSettingsProps) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const mounted = useMounted();
@@ -312,46 +317,56 @@ export function AccountSettings({ displayName, email }: AccountSettingsProps) {
             description="Поточна адреса для входу. Після зміни підтвердьте нову адресу з листа."
             icon={Mail}
           >
-            <form onSubmit={handleEmailSubmit} className="space-y-4">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-border bg-background/50 px-3.5 py-3">
-                <span className="mono-kicker text-muted-foreground">
-                  Поточна адреса
-                </span>
-                <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">
-                  {email || "Не вказано"}
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-email">Нова адреса email</Label>
-                <Input
-                  id="new-email"
-                  type="email"
-                  value={newEmail}
-                  onChange={(event) => setNewEmail(event.target.value)}
-                  autoComplete="email"
-                  placeholder="nova@poshta.ua"
-                  required
-                />
-                <p className="text-[12px] leading-relaxed text-muted-foreground">
-                  Supabase надішле лист для підтвердження зміни.
-                </p>
-              </div>
-              {emailFeedback && (
-                <FormMessage type={emailFeedback.type}>
-                  {emailFeedback.message}
-                </FormMessage>
-              )}
-              <Button
-                type="submit"
-                disabled={savingEmail}
-                className="w-full sm:w-auto"
-              >
-                {savingEmail && (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            {isDemoAccount ? (
+              <FormMessage type="info">
+                Це спільний демо-акаунт ({email}). Змінювати email не можна, щоб
+                демо-вхід працював для всіх відвідувачів.
+              </FormMessage>
+            ) : (
+              <form onSubmit={handleEmailSubmit} className="space-y-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-border bg-background/50 px-3.5 py-3">
+                  <span className="mono-kicker text-muted-foreground">
+                    Поточна адреса
+                  </span>
+                  <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">
+                    {email || "Не вказано"}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-email">Нова адреса email</Label>
+                  <Input
+                    id="new-email"
+                    type="email"
+                    value={newEmail}
+                    onChange={(event) => setNewEmail(event.target.value)}
+                    autoComplete="email"
+                    placeholder="nova@poshta.ua"
+                    required
+                  />
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">
+                    Supabase надішле лист для підтвердження зміни.
+                  </p>
+                </div>
+                {emailFeedback && (
+                  <FormMessage type={emailFeedback.type}>
+                    {emailFeedback.message}
+                  </FormMessage>
                 )}
-                {savingEmail ? "Збереження…" : "Змінити email"}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  disabled={savingEmail}
+                  className="w-full sm:w-auto"
+                >
+                  {savingEmail && (
+                    <Loader2
+                      aria-hidden="true"
+                      className="size-4 animate-spin"
+                    />
+                  )}
+                  {savingEmail ? "Збереження…" : "Змінити email"}
+                </Button>
+              </form>
+            )}
           </SettingsSection>
 
           <SettingsSection
@@ -361,52 +376,62 @@ export function AccountSettings({ displayName, email }: AccountSettingsProps) {
             description="Використовуйте пароль, який не застосовуєте на інших сайтах."
             icon={ShieldCheck}
           >
-            <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-password">Новий пароль</Label>
-                <PasswordInput
-                  id="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="new-password"
-                  placeholder="Мінімум 6 символів"
-                  minLength={6}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm-new-password">
-                  Повторіть новий пароль
-                </Label>
-                <PasswordInput
-                  id="confirm-new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  autoComplete="new-password"
-                  placeholder="Повторіть пароль"
-                  minLength={6}
-                  required
-                />
-                <p className="text-[12px] leading-relaxed text-muted-foreground">
-                  Щонайменше 6 символів.
-                </p>
-              </div>
-              {passwordFeedback && (
-                <FormMessage type={passwordFeedback.type}>
-                  {passwordFeedback.message}
-                </FormMessage>
-              )}
-              <Button
-                type="submit"
-                disabled={savingPassword}
-                className="w-full sm:w-auto"
-              >
-                {savingPassword && (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            {isDemoAccount ? (
+              <FormMessage type="info">
+                Це спільний демо-акаунт. Пароль змінено не можна, щоб демо-вхід
+                працював для всіх відвідувачів.
+              </FormMessage>
+            ) : (
+              <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-password">Новий пароль</Label>
+                  <PasswordInput
+                    id="new-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Мінімум 6 символів"
+                    minLength={6}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirm-new-password">
+                    Повторіть новий пароль
+                  </Label>
+                  <PasswordInput
+                    id="confirm-new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Повторіть пароль"
+                    minLength={6}
+                    required
+                  />
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">
+                    Щонайменше 6 символів.
+                  </p>
+                </div>
+                {passwordFeedback && (
+                  <FormMessage type={passwordFeedback.type}>
+                    {passwordFeedback.message}
+                  </FormMessage>
                 )}
-                {savingPassword ? "Збереження…" : "Змінити пароль"}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  disabled={savingPassword}
+                  className="w-full sm:w-auto"
+                >
+                  {savingPassword && (
+                    <Loader2
+                      aria-hidden="true"
+                      className="size-4 animate-spin"
+                    />
+                  )}
+                  {savingPassword ? "Збереження…" : "Змінити пароль"}
+                </Button>
+              </form>
+            )}
           </SettingsSection>
 
           <SettingsSection

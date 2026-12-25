@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { AuthLink } from "@/components/auth/auth-link";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
@@ -12,17 +12,28 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { createClient } from "@/lib/supabase/client";
 
+const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL;
+const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
+const isDemoEnabled = Boolean(demoEmail && demoPassword);
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    "credentials" | "demo" | null
+  >(null);
   const router = useRouter();
+  const isBusy = pendingAction !== null;
+  const isSubmitting = pendingAction === "credentials";
+  const isDemoSubmitting = pendingAction === "demo";
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    setIsLoading(true);
+    setDemoError(null);
+    setPendingAction("credentials");
 
     const supabase = createClient();
     const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -32,7 +43,30 @@ export default function LoginPage() {
 
     if (signInError) {
       setError("Невірний email або пароль");
-      setIsLoading(false);
+      setPendingAction(null);
+      return;
+    }
+
+    router.push("/");
+    router.refresh();
+  };
+
+  const handleDemoSubmit = async () => {
+    if (!demoEmail || !demoPassword) return;
+
+    setError(null);
+    setDemoError(null);
+    setPendingAction("demo");
+
+    const supabase = createClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: demoEmail,
+      password: demoPassword,
+    });
+
+    if (signInError) {
+      setDemoError("Не вдалося увійти в демо-акаунт. Спробуйте ще раз.");
+      setPendingAction(null);
       return;
     }
 
@@ -88,8 +122,8 @@ export default function LoginPage() {
 
         {error && <FormMessage>{error}</FormMessage>}
 
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
+        <Button type="submit" className="w-full" disabled={isBusy}>
+          {isSubmitting ? (
             <>
               <Loader2 aria-hidden="true" className="size-4 animate-spin" />
               Вхід…
@@ -99,6 +133,59 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+
+      {isDemoEnabled && (
+        <div className="mt-6">
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />
+            <span className="mono-kicker text-muted-foreground">або</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="ink-sheet mood-calm mt-4 px-5 py-4">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-secondary text-primary">
+                <Sparkles aria-hidden="true" className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="mono-kicker text-muted-foreground">
+                  Демо-доступ
+                </p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Спільний журнал із прикладами записів — подивіться інтерфейс
+                  без реєстрації.
+                </p>
+              </div>
+            </div>
+
+            {demoError && (
+              <div className="mt-3">
+                <FormMessage>{demoError}</FormMessage>
+              </div>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3.5 w-full"
+              onClick={handleDemoSubmit}
+              disabled={isBusy}
+            >
+              {isDemoSubmitting ? (
+                <>
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  Вхід у демо…
+                </>
+              ) : (
+                "Увійти в демо"
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
     </AuthShell>
   );
 }
