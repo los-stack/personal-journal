@@ -38,7 +38,7 @@
 ### Передумови
 
 - Node.js 20+
-- npm або pnpm
+- npm
 - Обліковий запис [Supabase](https://supabase.com)
 
 ### Крок 1: Клонування репозиторію
@@ -110,7 +110,6 @@ npm run dev
 ├── components/
 │   ├── journal/
 │   │   ├── account-settings.tsx
-│   │   ├── header.tsx
 │   │   ├── entry-editor.tsx
 │   │   ├── entry-card.tsx
 │   │   ├── entry-list.tsx
@@ -127,5 +126,5 @@ npm run dev
 ├── supabase/
 │   └── migrations/
 │       └── 20261123121500_create_journal_entries.sql
-└── middleware.ts
+└── proxy.ts
 ```

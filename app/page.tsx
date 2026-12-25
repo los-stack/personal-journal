@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { JournalPage } from "@/components/journal/journal-page";
 import { getProfileDisplayName } from "@/lib/profile";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const supabase = await createClient();
 
   const {
@@ -14,5 +18,12 @@ export default async function Home() {
     redirect("/auth/login");
   }
 
-  return <JournalPage displayName={getProfileDisplayName(user)} />;
+  const params = await searchParams;
+
+  return (
+    <JournalPage
+      displayName={getProfileDisplayName(user)}
+      initialComposerOpen={params.new === "1"}
+    />
+  );
 }

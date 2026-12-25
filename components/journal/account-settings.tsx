@@ -3,11 +3,11 @@
 import {
   type FormEvent,
   type ReactNode,
-  useEffect,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useMounted } from "@/lib/use-mounted";
 import {
   Check,
   Loader2,
@@ -116,7 +116,7 @@ function SettingsSection({
 export function AccountSettings({ displayName, email }: AccountSettingsProps) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const [name, setName] = useState(displayName);
   const [newEmail, setNewEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -133,10 +133,6 @@ export function AccountSettings({ displayName, email }: AccountSettingsProps) {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleProfileSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

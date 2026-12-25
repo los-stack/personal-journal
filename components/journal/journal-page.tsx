@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
 import type { DateRange } from "react-day-picker";
 import { uk } from "date-fns/locale";
@@ -20,6 +20,7 @@ import { AppShell } from "./app-shell";
 import { EntryEditor } from "./entry-editor";
 import { EntryList } from "./entry-list";
 import { getEntries } from "@/lib/actions";
+import { useMounted } from "@/lib/use-mounted";
 import type { JournalEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -247,8 +248,15 @@ function EntryListSkeleton() {
   );
 }
 
-export function JournalPage({ displayName }: { displayName: string }) {
-  const [now, setNow] = useState<Date | null>(null);
+export function JournalPage({
+  displayName,
+  initialComposerOpen = false,
+}: {
+  displayName: string;
+  initialComposerOpen?: boolean;
+}) {
+  const mounted = useMounted();
+  const [initialNow] = useState(() => new Date());
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMood, setSelectedMood] = useState("all");
   const [selectedTag, setSelectedTag] = useState("all");
@@ -263,9 +271,7 @@ export function JournalPage({ displayName }: { displayName: string }) {
     { revalidateOnFocus: false },
   );
 
-  useEffect(() => {
-    setNow(new Date());
-  }, []);
+  const now = mounted ? initialNow : null;
 
   const handleRefresh = useCallback(() => {
     void mutate();
@@ -493,7 +499,10 @@ export function JournalPage({ displayName }: { displayName: string }) {
       ) : null}
 
       <div className="mt-5">
-        <EntryEditor onSuccess={handleRefresh} />
+        <EntryEditor
+          onSuccess={handleRefresh}
+          initialExpanded={initialComposerOpen}
+        />
       </div>
 
       <section className="mt-8" aria-labelledby="recent-entries-heading">

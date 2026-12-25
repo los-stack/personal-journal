@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useId,
   useState,
   useTransition,
@@ -187,14 +186,6 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
   const mood = getMood(entry.mood);
   const images = entry.images ?? [];
   const hasDetails = (entry.tags?.length ?? 0) > 0 || images.length > 0;
-
-  useEffect(() => {
-    if (isEditing) return;
-    setTitle(entry.title || "");
-    setContent(entry.content);
-    setEditMood(entry.mood ?? null);
-    setTags(entry.tags ?? []);
-  }, [entry, isEditing]);
 
   const openEntry = () => {
     setActionError(null);
@@ -843,6 +834,7 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
                               aria-label={`Відкрити фото ${index + 1} у новій вкладці`}
                               className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- user photos are remote Supabase URLs and image optimization is disabled globally */}
                               <img
                                 src={image.url}
                                 alt={`Фото ${index + 1} до запису`}

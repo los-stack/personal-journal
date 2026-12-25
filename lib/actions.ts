@@ -347,7 +347,7 @@ export async function updateEntry(
     return { success: false, error: "Не авторизовано" };
   }
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from("journal_entries")
     .update({
       ...parsedEntry.data,
