@@ -24,10 +24,53 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const siteUrl = getSiteUrl();
+
+const siteDescription =
+  "Personal Journal — тихий особистий щоденник українською. Записи з настроєм, тегами й фото, календар та висновки. Приватно й без зайвого шуму.";
+
+const socialTitle = "Personal Journal — особистий щоденник";
+
+const socialImage = {
+  url: "/og-image.png",
+  width: 1200,
+  height: 630,
+  type: "image/png",
+  alt: "Personal Journal — особистий щоденник українською: запис «Тихий ранок перед святами» з настроєм «Спокій» і тегами",
+};
+
+function getSiteUrl() {
+  const explicitUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  if (explicitUrl) return new URL(explicitUrl);
+
+  const deploymentUrl =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  if (deploymentUrl) return new URL(`https://${deploymentUrl}`);
+
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl,
   title: "Personal Journal",
+  description: siteDescription,
+  applicationName: "Personal Journal",
   icons: {
     icon: "/icon.png",
+  },
+  openGraph: {
+    type: "website",
+    locale: "uk_UA",
+    siteName: "Personal Journal",
+    title: socialTitle,
+    description: siteDescription,
+    images: [socialImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: socialTitle,
+    description: siteDescription,
+    images: [socialImage],
   },
 };
 

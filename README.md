@@ -61,6 +61,8 @@ npm install
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+# Необовʼязково: публічна адреса для Open Graph і Twitter (на Vercel визначається автоматично)
+NEXT_PUBLIC_SITE_URL=https://your-domain.vercel.app
 ```
 
 > Ці значення можна знайти у вашому Supabase проекті: **Settings → API**
