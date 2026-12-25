@@ -26,6 +26,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# tests
+/playwright-report/
+/test-results/
+/blob-report/
+/coverage/
+
 # local design and agent tooling
 /.impeccable/
 /.opencode/
