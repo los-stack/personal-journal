@@ -9,6 +9,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ecf8e?style=flat-square&logo=supabase)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8?style=flat-square&logo=tailwindcss)
 ![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-6e9f18?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-2f7d32?style=flat-square)
 
 ## Скриншоти
 
@@ -54,7 +55,7 @@
 
 ### Передумови
 
-- Node.js 20+ (рекомендовано 24.x, як у CI та Vercel)
+- Node.js 20.9+ (рекомендовано 24.x — як у `.nvmrc`, CI та Vercel)
 - npm
 - Проєкт [Supabase](https://supabase.com)
 
@@ -209,7 +210,11 @@ personal-journal/
 │   └── support/mock-supabase.mjs
 ├── docs/screenshots/
 ├── public/og-image.png
-├── .github/workflows/ci.yml
+├── .github/
+│   ├── dependabot.yml
+│   └── workflows/ci.yml
+├── .nvmrc                     # Node 24 для локальної розробки, CI і Vercel
+├── LICENSE                    # MIT
 ├── proxy.ts                   # точка входу оновлення сесії (Next.js 16)
 ├── playwright.config.ts
 ├── vitest.config.mts
@@ -296,11 +301,17 @@ npm run test:e2e
 
 ### GitHub Actions
 
-Workflow `.github/workflows/ci.yml` запускається на `push` у `main` і на кожен pull request: `npm ci` → `lint` → `typecheck` → `npm test` → `build` → встановлення Chromium → Playwright smoke (`E2E_SKIP_BUILD=1`). Збірка й тести використовують публічні тестові значення змінних і локальний mock-Supabase, тож реальні секрети в CI не потрібні. У разі падіння звіт Playwright зберігається артефактом на 7 днів.
+Workflow `.github/workflows/ci.yml` запускається на `push` у `main` і на кожен pull request: `npm ci` → `lint` → `typecheck` → `npm test` → `build` → встановлення Chromium → Playwright smoke (`E2E_SKIP_BUILD=1`). Версія Node береться з `.nvmrc` (24), а workflow має лише `contents: read` дозволи. Збірка й тести використовують публічні тестові значення змінних і локальний mock-Supabase, тож реальні секрети в CI не потрібні. У разі падіння звіт Playwright зберігається артефактом на 7 днів.
+
+Гілка `main` захищена: зміни проходять через pull request із зеленим обовʼязковим статусом **Lint, types, tests, build, e2e**, потрібна актуальна гілка й лінійна історія; force-push, видалення гілки та обхід правил адміністратором заблоковані. Залежності npm і версії GitHub Actions оновлюються щотижня через Dependabot (`.github/dependabot.yml`).
 
 ## Деплой
 
 - **Production:** [personal-journal-nine-psi.vercel.app](https://personal-journal-nine-psi.vercel.app) — Vercel-проєкт `personal-journal` (Framework: Next.js, Node 24.x), підключений до репозиторію `los-stack/personal-journal`; кожен push у `main` автоматично деплоїть production.
 - **Змінні середовища Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_DEMO_EMAIL`, `NEXT_PUBLIC_DEMO_PASSWORD` задані для Production, Preview і Development. `NEXT_PUBLIC_SITE_URL` необовʼязковий на Vercel — використовується автоматична production-адреса.
-- **Ручний крок після деплою:** у Supabase Dashboard → Authentication → URL Configuration вкажіть production Site URL і додайте `https://personal-journal-nine-psi.vercel.app/**` (а також `http://localhost:3000/**` для локальної розробки) до Redirect URLs. Переконайтеся, що застосовані всі три міграції.
+- **URL авторизації Supabase:** для production налаштовано Site URL `https://personal-journal-nine-psi.vercel.app` і Redirect URLs `https://personal-journal-nine-psi.vercel.app/**` та `http://localhost:3000/**` (Authentication → URL Configuration). Переконайтеся, що застосовані всі три міграції.
 - **Перевірка метаданих:** після деплою `og:image` має вказувати на `https://personal-journal-nine-psi.vercel.app/og-image.png`.
+
+## Ліцензія
+
+Проєкт поширюється за ліцензією [MIT](LICENSE) © 2026 Los Roman.
