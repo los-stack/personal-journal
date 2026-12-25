@@ -1,8 +1,28 @@
-import React from "react"
+import React from "react";
 import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Literata, Onest } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
+
+const onest = Onest({
+  subsets: ["latin", "cyrillic"],
+  variable: "--font-onest",
+  display: "swap",
+});
+
+const literata = Literata({
+  subsets: ["latin", "cyrillic"],
+  variable: "--font-literata",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin", "cyrillic"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Personal Journal",
@@ -13,8 +33,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f6f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#2d2820" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1b1e" },
   ],
 };
 
@@ -25,7 +45,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="uk" suppressHydrationWarning>
-      <body className={`font-sans antialiased`}>
+      <body
+        className={`${onest.variable} ${literata.variable} ${jetbrainsMono.variable} font-sans antialiased`}
+      >
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -33,6 +55,11 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
+          <Toaster
+            position="bottom-right"
+            offset={{ bottom: 24, right: 24 }}
+            mobileOffset={{ bottom: 76, left: 16, right: 16 }}
+          />
         </ThemeProvider>
         <Analytics />
       </body>

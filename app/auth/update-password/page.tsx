@@ -1,12 +1,16 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { AuthLink } from "@/components/auth/auth-link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FormMessage } from "@/components/ui/form-message";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/client";
 
 export default function UpdatePasswordPage() {
@@ -48,7 +52,9 @@ export default function UpdatePasswordPage() {
     setIsSaving(false);
 
     if (updateError) {
-      setError("Не вдалося змінити пароль. Запросіть нове посилання для відновлення.");
+      setError(
+        "Не вдалося змінити пароль. Запросіть нове посилання для відновлення.",
+      );
       return;
     }
 
@@ -57,81 +63,85 @@ export default function UpdatePasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <BookOpen className="h-6 w-6 text-primary" />
+    <AuthShell
+      kicker="Безпека акаунта"
+      title="Новий пароль"
+      subtitle="Оберіть новий пароль для входу в журнал."
+      footer={
+        <p className="text-center">
+          Потрібен новий вхід?{" "}
+          <AuthLink href="/auth/login">Повернутися до входу</AuthLink>
+        </p>
+      }
+    >
+      {isLoading ? (
+        <div role="status" aria-label="Перевірка посилання">
+          <span className="sr-only">Перевіряємо посилання…</span>
+          <div aria-hidden="true" className="space-y-4">
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-24 rounded-[4px]" />
+              <Skeleton className="h-11 w-full rounded-[10px]" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-36 rounded-[4px]" />
+              <Skeleton className="h-11 w-full rounded-[10px]" />
+            </div>
+            <Skeleton className="h-11 w-full rounded-[10px]" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Новий пароль</h1>
-          <p className="mt-2 text-muted-foreground">
-            Оберіть пароль для свого акаунта
-          </p>
         </div>
-
-        {isLoading ? (
-          <div role="status" className="flex justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      ) : !hasRecoverySession ? (
+        <div className="space-y-4">
+          <FormMessage type="info">
+            Посилання недійсне або застаріло. Запросіть нове, щоб змінити
+            пароль.
+          </FormMessage>
+          <Button asChild className="w-full">
+            <Link href="/auth/forgot-password">
+              Запросити нове посилання
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Новий пароль</Label>
+            <PasswordInput
+              id="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Мінімум 6 символів"
+              autoComplete="new-password"
+              minLength={6}
+              required
+            />
           </div>
-        ) : !hasRecoverySession ? (
-          <div className="space-y-4 text-center">
-            <p className="text-sm text-muted-foreground">
-              Посилання недійсне або застаріло. Запросіть нове для зміни пароля.
-            </p>
-            <Button asChild className="w-full">
-              <Link href="/auth/forgot-password">Запросити нове посилання</Link>
-            </Button>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirm-password">Повторіть новий пароль</Label>
+            <PasswordInput
+              id="confirm-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Повторіть пароль"
+              autoComplete="new-password"
+              minLength={6}
+              required
+            />
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">Новий пароль</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="new-password"
-                minLength={6}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">Повторіть пароль</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                autoComplete="new-password"
-                minLength={6}
-                required
-              />
-            </div>
 
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
-              >
-                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
+          {error && <FormMessage>{error}</FormMessage>}
+
+          <Button type="submit" className="w-full" disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                Збереження…
+              </>
+            ) : (
+              "Зберегти пароль"
             )}
-
-            <Button type="submit" className="w-full" disabled={isSaving}>
-              {isSaving ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Збереження...
-                </>
-              ) : (
-                "Зберегти пароль"
-              )}
-            </Button>
-          </form>
-        )}
-      </div>
-    </div>
+          </Button>
+        </form>
+      )}
+    </AuthShell>
   );
 }

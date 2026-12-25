@@ -47,34 +47,35 @@ export function TagInput({ tags, onChange, disabled = false }: TagInputProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {tags.map((tag) => (
-          <span
-            key={tag}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pl-3 pr-1 text-sm"
-          >
-            {tag}
-            <button
-              type="button"
-              aria-label={`Видалити тег ${tag}`}
-              disabled={disabled}
-              onClick={() => {
-                onChange(tags.filter((item) => item !== tag));
-                setError(null);
-              }}
-              className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
-            >
-              <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          </span>
-        ))}
-      </div>
+      {tags.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Додані теги">
+          {tags.map((tag) => (
+            <li key={tag}>
+              <button
+                type="button"
+                aria-label={`Видалити тег ${tag}`}
+                disabled={disabled}
+                onClick={() => {
+                  onChange(tags.filter((item) => item !== tag));
+                  setError(null);
+                }}
+                className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-3 text-[13px] font-medium text-secondary-foreground transition-[border-color,color,background-color] duration-150 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-50"
+              >
+                <span className="max-w-[180px] truncate">#{tag}</span>
+                <X aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="flex gap-2">
         <Input
           value={value}
           maxLength={24}
           disabled={disabled || tags.length >= 5}
           aria-label="Новий тег"
+          aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : `${id}-hint`}
           placeholder={tags.length >= 5 ? "Досягнуто ліміт тегів" : "Додати тег"}
           onChange={(event) => {
@@ -82,7 +83,6 @@ export function TagInput({ tags, onChange, disabled = false }: TagInputProps) {
             setError(null);
           }}
           onKeyDown={handleKeyDown}
-          className="h-9"
         />
         <Button
           type="button"
@@ -91,17 +91,18 @@ export function TagInput({ tags, onChange, disabled = false }: TagInputProps) {
           aria-label="Додати тег"
           disabled={disabled || !value.trim() || tags.length >= 5}
           onClick={addTag}
-          className="h-9 w-9 shrink-0"
+          className="shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus aria-hidden="true" className="size-4" />
         </Button>
       </div>
+
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-[12.5px] text-destructive">
           {error}
         </p>
       ) : (
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        <p id={`${id}-hint`} className="text-[12px] leading-relaxed text-muted-foreground">
           До 5 тегів. Підтвердіть тег клавішею Enter або кнопкою +.
         </p>
       )}

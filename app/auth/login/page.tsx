@@ -1,15 +1,16 @@
 "use client";
 
-import React from "react"
-
-import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import { AuthLink } from "@/components/auth/auth-link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpen, Loader2, AlertCircle } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -18,19 +19,18 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
     setIsLoading(true);
 
     const supabase = createClient();
-
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
+    if (signInError) {
       setError("Невірний email або пароль");
       setIsLoading(false);
       return;
@@ -41,85 +41,64 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <BookOpen className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Personal Journal
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Увійдіть, щоб продовжити
-          </p>
+    <AuthShell
+      kicker="Вхід до журналу"
+      title="Вітаємо знову"
+      subtitle="Увійдіть, щоб повернутися до своїх записів."
+      footer={
+        <p className="text-center">
+          Немає акаунту?{" "}
+          <AuthLink href="/auth/sign-up">Зареєструватися</AuthLink>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="vasha@poshta.ua"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            autoComplete="email"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="your@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
-          </div>
-
-          <div className="space-y-2">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
             <Label htmlFor="password">Пароль</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="Введіть пароль"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
-          </div>
-
-          <div className="-mt-2 text-right">
-            <Link
+            <AuthLink
               href="/auth/forgot-password"
-              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              className="text-[12.5px]"
             >
               Забули пароль?
-            </Link>
+            </AuthLink>
           </div>
+          <PasswordInput
+            id="password"
+            placeholder="Введіть пароль"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            autoComplete="current-password"
+          />
+        </div>
 
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {error}
-            </div>
+        {error && <FormMessage>{error}</FormMessage>}
+
+        <Button type="submit" className="w-full" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              Вхід…
+            </>
+          ) : (
+            "Увійти"
           )}
-
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Вхід...
-              </>
-            ) : (
-              "Увійти"
-            )}
-          </Button>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Немає акаунту?{" "}
-          <Link
-            href="/auth/sign-up"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Зареєструватися
-          </Link>
-        </p>
-      </div>
-    </div>
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
