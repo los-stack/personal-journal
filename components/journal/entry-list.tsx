@@ -2,7 +2,7 @@
 
 import type { JournalEntry } from "@/lib/types";
 import { EntryCard } from "./entry-card";
-import { BookOpen, SearchX } from "lucide-react";
+import { BookOpen, PenLine, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface EntryListProps {
@@ -10,6 +10,11 @@ interface EntryListProps {
   onUpdate?: () => void;
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
+  onStartWriting?: () => void;
+}
+
+function startNewEntry() {
+  window.dispatchEvent(new CustomEvent("journal:new-entry"));
 }
 
 export function EntryList({
@@ -17,21 +22,23 @@ export function EntryList({
   onUpdate,
   hasActiveFilters = false,
   onClearFilters,
+  onStartWriting = startNewEntry,
 }: EntryListProps) {
   if (entries.length === 0) {
     if (hasActiveFilters) {
       return (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-            <SearchX className="h-8 w-8 text-muted-foreground" />
+        <div className="paper-panel flex flex-col items-center px-6 py-12 text-center">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-[14px] bg-secondary text-muted-foreground">
+            <SearchX aria-hidden="true" className="size-5" />
           </div>
-          <h3 className="mb-2 text-lg font-medium text-foreground">
+          <p className="mono-kicker text-muted-foreground">Пошук</p>
+          <h3 className="mt-2 text-[20px] font-semibold tracking-[-0.015em] text-foreground">
             Нічого не знайдено
           </h3>
-          <p className="mb-4 max-w-sm text-muted-foreground">
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Спробуйте змінити пошуковий запит, настрій, тег або період.
           </p>
-          <Button variant="outline" onClick={onClearFilters}>
+          <Button variant="outline" onClick={onClearFilters} className="mt-5">
             Очистити фільтри
           </Button>
         </div>
@@ -39,16 +46,22 @@ export function EntryList({
     }
 
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-          <BookOpen className="h-8 w-8 text-muted-foreground" />
+      <div className="ink-sheet mood-calm flex flex-col items-center px-6 py-12 text-center">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-[14px] bg-secondary text-primary">
+          <BookOpen aria-hidden="true" className="size-5" />
         </div>
-        <h3 className="mb-2 text-lg font-medium text-foreground">
+        <p className="mono-kicker text-muted-foreground">Порожній журнал</p>
+        <h3 className="mt-2 text-[20px] font-semibold tracking-[-0.015em] text-foreground">
           Ваш журнал порожній
         </h3>
-        <p className="max-w-sm text-muted-foreground">
-          Почніть записувати свої думки, ідеї та переживання. Кожен запис — це крок до самопізнання.
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+          Почніть із першого запису — кілька думок, настрій або фото. Ваші
+          записи бачите лише ви.
         </p>
+        <Button onClick={onStartWriting} className="mt-5">
+          <PenLine aria-hidden="true" className="size-4" />
+          Створити перший запис
+        </Button>
       </div>
     );
   }
@@ -56,42 +69,48 @@ export function EntryList({
   const pinnedEntries = entries.filter((entry) => entry.is_pinned);
   const groupedEntries = entries
     .filter((entry) => !entry.is_pinned)
-    .reduce<Record<string, JournalEntry[]>>(
-      (groups, entry) => {
-        const date = new Date(entry.created_at).toLocaleDateString("uk-UA", {
+    .reduce<Record<string, JournalEntry[]>>((groups, entry) => {
+      const date = new Date(entry.created_at)
+        .toLocaleDateString("uk-UA", {
           day: "numeric",
           month: "long",
           year: "numeric",
-        });
-        if (!groups[date]) {
-          groups[date] = [];
-        }
-        groups[date].push(entry);
-        return groups;
-      },
-      {},
-    );
+        })
+        .replace(/\s*р\.$/, "");
+      if (!groups[date]) {
+        groups[date] = [];
+      }
+      groups[date].push(entry);
+      return groups;
+    }, {});
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {pinnedEntries.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-sm font-medium uppercase tracking-wider text-muted-foreground">
-            Закріплені
-          </h2>
-          <div className="space-y-4">
+        <section aria-label="Закріплені записи">
+          <div className="mb-3 flex items-center gap-3">
+            <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground">
+              Закріплені
+            </h2>
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          </div>
+          <div className="space-y-3">
             {pinnedEntries.map((entry) => (
               <EntryCard key={entry.id} entry={entry} onUpdate={onUpdate} />
             ))}
           </div>
         </section>
       )}
+
       {Object.entries(groupedEntries).map(([date, dateEntries]) => (
-        <section key={date}>
-          <h2 className="mb-4 text-sm font-medium uppercase tracking-wider text-muted-foreground">
-            {date}
-          </h2>
-          <div className="space-y-4">
+        <section key={date} aria-label={`Записи за ${date}`}>
+          <div className="mb-3 flex items-center gap-3">
+            <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground">
+              {date}
+            </h2>
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          </div>
+          <div className="space-y-3">
             {dateEntries.map((entry) => (
               <EntryCard key={entry.id} entry={entry} onUpdate={onUpdate} />
             ))}

@@ -1,37 +1,40 @@
 import Link from "next/link";
+import { ArrowLeft, Mail } from "lucide-react";
+import { AuthLink } from "@/components/auth/auth-link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Mail, ArrowLeft } from "lucide-react";
 
 export default function SignUpSuccessPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8 text-center">
-        <div>
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <BookOpen className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Перевірте вашу пошту
-          </h1>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-6">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Mail className="h-6 w-6 text-primary" />
-          </div>
-          <p className="text-muted-foreground">
-            Ми надіслали вам листа з посиланням для підтвердження акаунту.
-            Перевірте вашу поштову скриньку та натисніть на посилання.
-          </p>
-        </div>
-
-        <Button variant="outline" asChild className="w-full bg-transparent">
+    <AuthShell
+      kicker="Майже готово"
+      title="Перевірте вашу пошту"
+      subtitle="Залишився один крок, щоб почати вести журнал."
+      footer={
+        <p className="text-center">
+          Вже підтвердили email?{" "}
+          <AuthLink href="/auth/login">Увійти</AuthLink>
+        </p>
+      }
+    >
+      <div
+        role="status"
+        className="ink-sheet mood-calm flex flex-col items-center px-5 py-7 text-center"
+      >
+        <span className="flex size-12 items-center justify-center rounded-[14px] bg-secondary text-primary">
+          <Mail aria-hidden="true" className="size-5" />
+        </span>
+        <p className="mt-4 max-w-xs text-[14px] leading-[1.65] text-muted-foreground">
+          Ми надіслали вам листа з посиланням для підтвердження акаунту.
+          Перевірте вашу поштову скриньку та натисніть на посилання.
+        </p>
+        <Button variant="outline" asChild className="mt-5 w-full">
           <Link href="/auth/login">
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft aria-hidden="true" className="size-4" />
             Повернутися до входу
           </Link>
         </Button>
       </div>
-    </div>
+    </AuthShell>
   );
 }

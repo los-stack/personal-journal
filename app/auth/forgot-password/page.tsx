@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import Link from "next/link";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, Loader2, MailCheck } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
+import { AuthLink } from "@/components/auth/auth-link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
@@ -34,7 +36,9 @@ export default function ForgotPasswordPage() {
     setIsLoading(false);
 
     if (requestError) {
-      setError("Не вдалося надіслати лист. Перевірте адресу та спробуйте ще раз.");
+      setError(
+        "Не вдалося надіслати лист. Перевірте адресу та спробуйте ще раз.",
+      );
       return;
     }
 
@@ -42,81 +46,67 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <BookOpen className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Відновлення пароля
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Вкажіть email, пов’язаний з акаунтом
-          </p>
-        </div>
-
-        {isSent ? (
-          <div
-            role="status"
-            className="space-y-4 rounded-xl border border-border bg-card p-6 text-center"
-          >
-            <MailCheck className="mx-auto h-8 w-8 text-primary" />
-            <p className="text-sm text-muted-foreground">
-              Якщо акаунт із цією адресою існує, на неї надійде посилання для
-              зміни пароля.
-            </p>
-            <Button className="w-full" onClick={() => router.push("/auth/login")}>
-              Повернутися до входу
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
-              >
-                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Надсилання...
-                </>
-              ) : (
-                "Надіслати посилання"
-              )}
-            </Button>
-          </form>
-        )}
-
-        <p className="text-center text-sm text-muted-foreground">
+    <AuthShell
+      kicker="Відновлення доступу"
+      title="Відновлення пароля"
+      subtitle="Вкажіть email, пов’язаний з акаунтом, і ми надішлемо посилання для зміни пароля."
+      footer={
+        <p className="text-center">
           Згадали пароль?{" "}
-          <Link
-            href="/auth/login"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Увійти
-          </Link>
+          <AuthLink href="/auth/login">Увійти</AuthLink>
         </p>
-      </div>
-    </div>
+      }
+    >
+      {isSent ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="ink-sheet mood-calm flex flex-col items-center px-5 py-7 text-center"
+        >
+          <span className="flex size-12 items-center justify-center rounded-[14px] bg-secondary text-primary">
+            <MailCheck aria-hidden="true" className="size-5" />
+          </span>
+          <p className="mt-4 max-w-xs text-[14px] leading-[1.65] text-muted-foreground">
+            Якщо акаунт із цією адресою існує, на неї надійде посилання для
+            зміни пароля.
+          </p>
+          <Button
+            type="button"
+            className="mt-5 w-full"
+            onClick={() => router.push("/auth/login")}
+          >
+            Повернутися до входу
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="vasha@poshta.ua"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              required
+            />
+          </div>
+
+          {error && <FormMessage>{error}</FormMessage>}
+
+          <Button type="submit" className="w-full" disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                Надсилання…
+              </>
+            ) : (
+              "Надіслати посилання"
+            )}
+          </Button>
+        </form>
+      )}
+    </AuthShell>
   );
 }

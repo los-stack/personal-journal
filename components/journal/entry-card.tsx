@@ -1,16 +1,31 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useState,
   useTransition,
   type ChangeEvent,
   type DragEvent,
 } from "react";
+import { toast } from "sonner";
+import {
+  Image as ImageIcon,
+  ImagePlus,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { JournalEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { FormMessage } from "@/components/ui/form-message";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +43,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   addEntryImage,
   deleteEntry,
   deleteEntryImage,
@@ -35,18 +56,13 @@ import {
   updateEntry,
 } from "@/lib/actions";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
-import {
-  ImagePlus,
-  Loader2,
-  MoreHorizontal,
-  Pencil,
-  Pin,
-  PinOff,
-  Trash2,
-  X,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { moods } from "./moods";
+import {
+  formatEntryDate,
+  getMood,
+  getMoodClass,
+  moods,
+} from "./moods";
 import { TagInput } from "./tag-input";
 
 interface EntryCardProps {
@@ -58,6 +74,23 @@ const maxSourceImageSize = 20 * 1024 * 1024;
 const maxUploadedImageSize = 4 * 1024 * 1024;
 const maxImagesPerEntry = 3;
 const supportedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function formatFullDateTime(iso: string) {
+  const date = new Date(iso);
+  const dateLabel = date
+    .toLocaleDateString("uk-UA", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+    .replace(/\s*р\.$/, "");
+  const timeLabel = date.toLocaleTimeString("uk-UA", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return `${dateLabel} · ${timeLabel}`;
+}
 
 async function optimizeImage(file: File): Promise<File> {
   if (!supportedImageTypes.has(file.type)) {
@@ -132,11 +165,13 @@ function formatFileSize(size: number) {
 }
 
 export function EntryCard({ entry, onUpdate }: EntryCardProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [imageToDelete, setImageToDelete] = useState<string | null>(null);
   const [title, setTitle] = useState(entry.title || "");
   const [content, setContent] = useState(entry.content);
+  const [editMood, setEditMood] = useState<string | null>(entry.mood ?? null);
   const [tags, setTags] = useState(entry.tags ?? []);
   const [refreshedImageIds, setRefreshedImageIds] = useState<Set<string>>(
     () => new Set(),
@@ -146,19 +181,45 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
   const imageInputId = useId();
-  const mood = moods.find((option) => option.value === entry.mood);
+  const editTitleId = useId();
+  const editContentId = useId();
+  const editMoodLabelId = useId();
+  const mood = getMood(entry.mood);
   const images = entry.images ?? [];
+  const hasDetails = (entry.tags?.length ?? 0) > 0 || images.length > 0;
 
-  const formattedDate = new Date(entry.created_at).toLocaleDateString("uk-UA", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  useEffect(() => {
+    if (isEditing) return;
+    setTitle(entry.title || "");
+    setContent(entry.content);
+    setEditMood(entry.mood ?? null);
+    setTags(entry.tags ?? []);
+  }, [entry, isEditing]);
 
-  const formattedTime = new Date(entry.created_at).toLocaleTimeString("uk-UA", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const openEntry = () => {
+    setActionError(null);
+    setIsEditing(false);
+    setIsOpen(true);
+  };
+
+  const startEditing = () => {
+    setTitle(entry.title || "");
+    setContent(entry.content);
+    setEditMood(entry.mood ?? null);
+    setTags(entry.tags ?? []);
+    setActionError(null);
+    setIsEditing(true);
+    setIsOpen(true);
+  };
+
+  const handleCancelEdit = () => {
+    setTitle(entry.title || "");
+    setContent(entry.content);
+    setEditMood(entry.mood ?? null);
+    setTags(entry.tags ?? []);
+    setActionError(null);
+    setIsEditing(false);
+  };
 
   const handleSave = () => {
     if (!content.trim()) {
@@ -170,13 +231,14 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("content", content);
-    if (entry.mood) formData.append("mood", entry.mood);
+    if (editMood) formData.append("mood", editMood);
     tags.forEach((tag) => formData.append("tags", tag));
 
     startTransition(async () => {
       const result = await updateEntry(entry.id, formData);
       if (result.success) {
         setIsEditing(false);
+        toast.success("Зміни збережено");
         onUpdate?.();
       } else {
         setActionError(result.error || "Не вдалося оновити запис");
@@ -189,6 +251,9 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
     startTransition(async () => {
       const result = await setEntryPinned(entry.id, !entry.is_pinned);
       if (result.success) {
+        toast.success(
+          entry.is_pinned ? "Запис відкріплено" : "Запис закріплено",
+        );
         onUpdate?.();
       } else {
         setActionError(result.error || "Не вдалося змінити закріплення запису");
@@ -260,7 +325,10 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
               .from("journal-entry-images")
               .remove([storagePath]);
             if (cleanupError) {
-              console.error("Error cleaning up an unregistered journal image:", cleanupError);
+              console.error(
+                "Error cleaning up an unregistered journal image:",
+                cleanupError,
+              );
             }
             wasUploaded = false;
             setActionError(result.error || "Не вдалося додати фото.");
@@ -275,7 +343,10 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
               .from("journal-entry-images")
               .remove([storagePath]);
             if (cleanupError) {
-              console.error("Error cleaning up an unregistered journal image:", cleanupError);
+              console.error(
+                "Error cleaning up an unregistered journal image:",
+                cleanupError,
+              );
             }
           }
           setActionError(
@@ -286,6 +357,7 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
       }
 
       setUploadStatus(null);
+      if (uploadedCount > 0) toast.success("Фото додано");
       if (uploadedCount > 0 || registrationMayHaveCompleted) onUpdate?.();
     });
   };
@@ -324,6 +396,7 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
       const result = await deleteEntryImage(imageToDelete);
       if (result.success) {
         setImageToDelete(null);
+        toast.success("Фото видалено");
         onUpdate?.();
       } else {
         setActionError(result.error || "Не вдалося видалити фото.");
@@ -337,6 +410,9 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
       const result = await deleteEntry(entry.id);
       if (result.success) {
         setShowDeleteDialog(false);
+        setIsOpen(false);
+        setIsEditing(false);
+        toast.success("Запис видалено");
         onUpdate?.();
       } else {
         setActionError(result.error || "Не вдалося видалити запис");
@@ -344,282 +420,596 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
     });
   };
 
-  const handleCancel = () => {
-    setTitle(entry.title || "");
-    setContent(entry.content);
-    setTags(entry.tags ?? []);
-    setIsEditing(false);
-  };
+  const cardClassName = cn(
+    "ink-sheet group relative bg-card text-card-foreground transition-shadow duration-200 hover:shadow-paper-lg",
+    getMoodClass(entry.mood),
+  );
 
   return (
     <>
-      <article
-        className={cn(
-          "group rounded-xl border border-border bg-card p-6 transition-all",
-          !isEditing && "hover:border-primary/30 hover:shadow-sm"
+      <article className={cardClassName}>
+        {entry.is_pinned && (
+          <span
+            aria-hidden="true"
+            className="absolute right-3 top-0 z-10 h-10 w-[7px] rounded-b-[4px] bg-brass"
+          />
         )}
-      >
-        {isEditing ? (
-          <div className="space-y-4">
-            <Input
-              placeholder="Заголовок"
-              value={title}
-              maxLength={120}
-              onChange={(e) => setTitle(e.target.value)}
-              className="border-0 bg-transparent px-0 text-lg font-medium focus-visible:ring-0"
-            />
-            <Textarea
-              value={content}
-              maxLength={10000}
-              onChange={(e) => setContent(e.target.value)}
-              className="min-h-[100px] resize-none border-0 bg-transparent px-0 font-serif text-base leading-relaxed focus-visible:ring-0"
-              autoFocus
-            />
-            <TagInput tags={tags} onChange={setTags} disabled={isPending} />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={handleCancel} disabled={isPending}>
-                Скасувати
-              </Button>
-              <Button onClick={handleSave} disabled={isPending}>
-                {isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Збереження...
-                  </>
-                ) : (
-                  "Зберегти"
-                )}
-              </Button>
-            </div>
-            {actionError && (
-              <p role="alert" className="text-sm text-destructive">
-                {actionError}
-              </p>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="mb-3 flex items-start justify-between">
-              <div className="flex flex-wrap items-center gap-3">
-                <time className="text-sm text-muted-foreground">
-                  {formattedDate} о {formattedTime}
-                </time>
-                {mood && (
-                  <span className="text-lg" title={mood.label}>
-                    {mood.emoji}
-                  </span>
-                )}
-                {entry.is_pinned && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                    <Pin aria-hidden="true" className="h-3 w-3" />
-                    Закріплено
-                  </span>
-                )}
-              </div>
 
+        <div className="px-5 pb-4 pt-4 sm:px-7 sm:pb-5 sm:pt-5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <time
+                dateTime={entry.created_at}
+                className="font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
+              >
+                {formatEntryDate(entry.created_at)}
+              </time>
+              {mood && (
+                <span
+                  className={cn(
+                    "mood-pill inline-flex items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] font-semibold",
+                    getMoodClass(entry.mood),
+                  )}
+                >
+                  <span aria-hidden="true">{mood.emoji}</span>
+                  {mood.label}
+                </span>
+              )}
+              {entry.is_pinned && (
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-brass-soft px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-brass-ink">
+                  <Pin aria-hidden="true" className="size-3" />
+                  Закріплено
+                </span>
+              )}
+            </div>
+
+            <div className="-mr-2 -mt-1 flex shrink-0 items-center pr-3">
+              <button
+                type="button"
+                onClick={handleTogglePinned}
+                disabled={isPending}
+                aria-pressed={entry.is_pinned}
+                aria-label={
+                  entry.is_pinned ? "Відкріпити запис" : "Закріпити запис"
+                }
+                title={entry.is_pinned ? "Відкріпити" : "Закріпити"}
+                className={cn(
+                  "inline-flex size-11 items-center justify-center rounded-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  entry.is_pinned
+                    ? "text-brass-ink hover:bg-brass-soft"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                )}
+              >
+                {entry.is_pinned ? (
+                  <PinOff aria-hidden="true" className="size-4" />
+                ) : (
+                  <Pin aria-hidden="true" className="size-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={startEditing}
+                aria-label="Редагувати запис"
+                title="Редагувати"
+                className="inline-flex size-11 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+              </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  <button
+                    type="button"
+                    aria-label="Інші дії із записом"
+                    title="Більше"
+                    className="inline-flex size-11 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground"
                   >
-                    <MoreHorizontal className="h-4 w-4" />
-                    <span className="sr-only">Меню</span>
-                  </Button>
+                    <MoreHorizontal aria-hidden="true" className="size-[18px]" />
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Редагувати
+                  <DropdownMenuItem onSelect={openEntry}>
+                    Відкрити запис
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={handleTogglePinned}
-                    disabled={isPending}
-                  >
-                    {entry.is_pinned ? (
-                      <PinOff className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Pin className="mr-2 h-4 w-4" />
-                    )}
-                    {entry.is_pinned ? "Відкріпити" : "Закріпити"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setShowDeleteDialog(true)}
+                    onSelect={() => {
+                      setActionError(null);
+                      setShowDeleteDialog(true);
+                    }}
                     className="text-destructive focus:text-destructive"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 aria-hidden="true" />
                     Видалити
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+          </div>
 
+          <button
+            type="button"
+            onClick={openEntry}
+            aria-label={`Відкрити запис${entry.title ? `: ${entry.title}` : ""}`}
+            aria-haspopup="dialog"
+            className="mt-2.5 block w-full cursor-pointer rounded-[10px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          >
             {entry.title && (
-              <h3 className="mb-2 text-lg font-semibold text-foreground">
+              <h3 className="text-[19px] font-semibold leading-[1.28] tracking-[-0.018em] text-foreground sm:text-[20px]">
                 {entry.title}
               </h3>
             )}
-
-            {actionError && (
-              <p role="alert" className="mb-3 text-sm text-destructive">
-                {actionError}
-              </p>
-            )}
-
-            {entry.tags?.length > 0 && (
-              <ul aria-label="Теги запису" className="mb-3 flex flex-wrap gap-2">
-                {entry.tags.map((tag) => (
-                  <li
-                    key={tag}
-                    className="rounded-full border border-border bg-muted/60 px-3 py-1 text-xs text-muted-foreground"
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-foreground/90">
+            <p
+              className={cn(
+                "line-clamp-3 whitespace-pre-line font-serif text-[16px] leading-[1.66] text-foreground/90 sm:text-[16.5px]",
+                entry.title && "mt-1.5",
+              )}
+            >
               {entry.content}
             </p>
+          </button>
 
-            <section aria-label="Фото до запису" className="mt-5 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h4 className="text-sm font-medium text-muted-foreground">
-                  Фото
-                </h4>
-                <span className="rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums text-muted-foreground">
-                  {images.length}/{maxImagesPerEntry}
-                </span>
-              </div>
-              {images.length > 0 && (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {images.map((image, index) => (
-                    <li
-                      key={image.id}
-                      className="group/image relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
-                    >
-                      <a
-                        href={image.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Відкрити фото ${index + 1} у новій вкладці`}
-                        className="block h-full w-full"
-                      >
-                        <img
-                          src={image.url}
-                          alt={`Фото ${index + 1} до запису`}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform group-hover/image:scale-105"
-                          onError={() => {
-                            if (refreshedImageIds.has(image.id)) return;
-                            setRefreshedImageIds((current) => {
-                              const next = new Set(current);
-                              next.add(image.id);
-                              return next;
-                            });
-                            onUpdate?.();
-                          }}
-                        />
-                      </a>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        aria-label={`Видалити фото ${index + 1}`}
-                        title="Видалити фото"
-                        disabled={isPending}
-                        onClick={() => setImageToDelete(image.id)}
-                        className="absolute right-2 top-2 h-8 w-8 opacity-100 shadow-sm sm:opacity-0 sm:group-hover/image:opacity-100 sm:focus-visible:opacity-100"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
+          {hasDetails && (
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[12.5px] text-muted-foreground">
+              {entry.tags?.length > 0 && (
+                <ul
+                  aria-label="Теги запису"
+                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
+                >
+                  {entry.tags.map((tag) => (
+                    <li key={tag} className="font-medium">
+                      #{tag}
                     </li>
                   ))}
                 </ul>
               )}
-              {images.length < maxImagesPerEntry && (
-                <label
-                  htmlFor={imageInputId}
-                  onDragOver={handleImageDragOver}
-                  onDragLeave={handleImageDragLeave}
-                  onDrop={handleImageDrop}
-                  className={cn(
-                    "group/upload flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 transition-colors",
-                    isDraggingImage
-                      ? "border-primary bg-primary/10"
-                      : "border-border bg-muted/20 hover:border-primary/50 hover:bg-primary/5",
-                    isPending && "pointer-events-none opacity-70",
-                    "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                  )}
-                >
-                  <input
-                    id={imageInputId}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    className="sr-only"
-                    aria-label="Оберіть фото до запису"
-                    disabled={isPending}
-                    onChange={handleImageSelected}
-                  />
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover/upload:bg-primary/15">
-                    {isPending ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="h-5 w-5" />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      role={uploadStatus ? "status" : undefined}
-                      aria-live="polite"
-                      className="block text-sm font-medium text-foreground"
-                    >
-                      {uploadStatus || "Додати фото"}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Перетягніть сюди або оберіть · JPG, PNG, WebP до 20 МБ · оптимізується автоматично
-                    </span>
-                  </span>
-                </label>
+              {images.length > 0 && (
+                <span className="ml-auto inline-flex items-center gap-1.5 rounded-[7px] bg-secondary px-2.5 py-1 text-[12px] font-medium text-secondary-foreground">
+                  <ImageIcon aria-hidden="true" className="size-3.5" />
+                  {images.length} фото
+                </span>
               )}
-            </section>
-          </>
-        )}
+            </div>
+          )}
+        </div>
       </article>
+
+      <Sheet
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (!open) {
+            setIsEditing(false);
+            setActionError(null);
+            setUploadStatus(null);
+            setIsDraggingImage(false);
+          }
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
+        >
+          <SheetTitle className="sr-only">
+            {isEditing
+              ? "Редагування запису"
+              : entry.title || "Запис із журналу"}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            Повний текст запису, настрій, теги та фото.
+          </SheetDescription>
+
+          <div className="flex min-h-0 flex-1 flex-col">
+            <header className="shrink-0 border-b border-border bg-card px-5 pb-4 pr-16 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-7 sm:pb-5 sm:pr-16 sm:pt-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <time
+                  dateTime={entry.created_at}
+                  className="font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  {formatFullDateTime(entry.created_at)}
+                </time>
+                {mood && !isEditing && (
+                  <span
+                    className={cn(
+                      "mood-pill inline-flex items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] font-semibold",
+                      getMoodClass(entry.mood),
+                    )}
+                  >
+                    <span aria-hidden="true">{mood.emoji}</span>
+                    {mood.label}
+                  </span>
+                )}
+                {entry.is_pinned && !isEditing && (
+                  <span className="inline-flex items-center gap-1 rounded-[6px] bg-brass-soft px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-brass-ink">
+                    <Pin aria-hidden="true" className="size-3" />
+                    Закріплено
+                  </span>
+                )}
+              </div>
+
+              {isEditing ? (
+                <h2 className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-foreground">
+                  Редагування запису
+                </h2>
+              ) : (
+                entry.title && (
+                  <h2 className="mt-2 text-[24px] font-semibold leading-[1.2] tracking-[-0.022em] text-foreground">
+                    {entry.title}
+                  </h2>
+                )
+              )}
+
+              {!isEditing && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={startEditing}
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                    Редагувати
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleTogglePinned}
+                    disabled={isPending}
+                    aria-pressed={entry.is_pinned}
+                  >
+                    {entry.is_pinned ? (
+                      <PinOff aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Pin aria-hidden="true" className="size-4" />
+                    )}
+                    {entry.is_pinned ? "Відкріпити" : "Закріпити"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setActionError(null);
+                      setShowDeleteDialog(true);
+                    }}
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                    Видалити
+                  </Button>
+                </div>
+              )}
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+              {actionError && !showDeleteDialog && !imageToDelete && (
+                <FormMessage className="mb-4">{actionError}</FormMessage>
+              )}
+
+              {isEditing ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={editTitleId}>Заголовок</Label>
+                    <Input
+                      id={editTitleId}
+                      value={title}
+                      maxLength={120}
+                      placeholder="Заголовок (необов'язково)"
+                      onChange={(event) => {
+                        setTitle(event.target.value);
+                        setActionError(null);
+                      }}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={editContentId}>Текст запису</Label>
+                    <Textarea
+                      id={editContentId}
+                      value={content}
+                      maxLength={10000}
+                      onChange={(event) => {
+                        setContent(event.target.value);
+                        setActionError(null);
+                      }}
+                      className="min-h-[220px] resize-y font-serif text-[16px] leading-[1.68]"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[10px] tabular-nums text-muted-foreground">
+                    <span>Заголовок · {title.length}/120</span>
+                    <span>
+                      Текст · {content.length.toLocaleString("uk-UA")}/10 000
+                    </span>
+                  </div>
+
+                  <div role="group" aria-labelledby={editMoodLabelId}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        id={editMoodLabelId}
+                        className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+                      >
+                        Настрій
+                      </p>
+                      {editMood && (
+                        <button
+                          type="button"
+                          onClick={() => setEditMood(null)}
+                          className="inline-flex h-11 items-center gap-1 rounded-[8px] px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <X aria-hidden="true" className="size-3.5" />
+                          Прибрати
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {moods.map((moodOption) => {
+                        const active = editMood === moodOption.value;
+
+                        return (
+                          <button
+                            key={moodOption.value}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setEditMood(active ? null : moodOption.value)
+                            }
+                            className={cn(
+                              "inline-flex h-11 items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium transition-[border-color,background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                              getMoodClass(moodOption.value),
+                              active
+                                ? "mood-chip border-transparent shadow-[inset_0_0_0_2px_var(--mood-ink)]"
+                                : "border-border bg-card text-muted-foreground hover:border-[var(--mood-ink)] hover:text-foreground",
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="mood-dot size-2.5 shrink-0 rounded-full"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="text-[14px] leading-none"
+                            >
+                              {moodOption.emoji}
+                            </span>
+                            <span>{moodOption.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1.5 text-[11.5px] text-muted-foreground">
+                      Натисніть на вибраний настрій, щоб прибрати його.
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                      Теги
+                    </p>
+                    <TagInput
+                      tags={tags}
+                      onChange={setTags}
+                      disabled={isPending}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  <p className="whitespace-pre-wrap font-serif text-[17px] leading-[1.72] text-foreground/95 [overflow-wrap:anywhere]">
+                    {entry.content}
+                  </p>
+
+                  {entry.tags?.length > 0 && (
+                    <div>
+                      <h3 className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                        Теги
+                      </h3>
+                      <ul
+                        aria-label="Теги запису"
+                        className="mt-2 flex flex-wrap gap-2"
+                      >
+                        {entry.tags.map((tag) => (
+                          <li
+                            key={tag}
+                            className="rounded-[8px] border border-border bg-secondary px-2.5 py-1.5 text-[12.5px] font-medium text-secondary-foreground"
+                          >
+                            #{tag}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <section aria-label="Фото до запису" className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                        Фото
+                      </h3>
+                      <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                        {images.length}/{maxImagesPerEntry}
+                      </span>
+                    </div>
+
+                    {images.length > 0 && (
+                      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {images.map((image, index) => (
+                          <li
+                            key={image.id}
+                            className="group/image relative aspect-square overflow-hidden rounded-[12px] border border-border bg-muted"
+                          >
+                            <a
+                              href={image.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Відкрити фото ${index + 1} у новій вкладці`}
+                              className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            >
+                              <img
+                                src={image.url}
+                                alt={`Фото ${index + 1} до запису`}
+                                loading="lazy"
+                                className="size-full object-cover transition-transform duration-200 group-hover/image:scale-[1.03]"
+                                onError={() => {
+                                  if (refreshedImageIds.has(image.id)) return;
+                                  setRefreshedImageIds((current) => {
+                                    const next = new Set(current);
+                                    next.add(image.id);
+                                    return next;
+                                  });
+                                  onUpdate?.();
+                                }}
+                              />
+                            </a>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="icon"
+                              aria-label={`Видалити фото ${index + 1}`}
+                              title="Видалити фото"
+                              disabled={isPending}
+                              onClick={() => {
+                                setActionError(null);
+                                setImageToDelete(image.id);
+                              }}
+                              className="absolute right-2 top-2 border border-border bg-card text-foreground shadow-paper hover:bg-card sm:opacity-0 sm:group-hover/image:opacity-100 sm:group-focus-within/image:opacity-100"
+                            >
+                              <X aria-hidden="true" className="size-4" />
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {images.length < maxImagesPerEntry ? (
+                      <label
+                        htmlFor={imageInputId}
+                        onDragOver={handleImageDragOver}
+                        onDragLeave={handleImageDragLeave}
+                        onDrop={handleImageDrop}
+                        className={cn(
+                          "group/upload flex cursor-pointer items-center gap-3 rounded-[12px] border border-dashed p-3.5 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card",
+                          isDraggingImage
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-background/40 hover:border-primary/60 hover:bg-accent/60",
+                          isPending && "pointer-events-none opacity-70",
+                        )}
+                      >
+                        <input
+                          id={imageInputId}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          className="sr-only"
+                          aria-label="Оберіть фото до запису"
+                          disabled={isPending}
+                          onChange={handleImageSelected}
+                        />
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
+                          {isPending ? (
+                            <Loader2
+                              aria-hidden="true"
+                              className="size-5 animate-spin"
+                            />
+                          ) : (
+                            <ImagePlus aria-hidden="true" className="size-5" />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            role={uploadStatus ? "status" : undefined}
+                            aria-live="polite"
+                            className="block text-[13.5px] font-medium text-foreground"
+                          >
+                            {uploadStatus ||
+                              (images.length === 0
+                                ? "Додати фото"
+                                : "Додати ще фото")}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
+                            Перетягніть файл або оберіть · JPG, PNG, WebP до 20
+                            МБ · оптимізується автоматично
+                          </span>
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="text-[12px] text-muted-foreground">
+                        Досягнуто ліміт: 3 фото на запис.
+                      </p>
+                    )}
+                  </section>
+                </div>
+              )}
+            </div>
+
+            {isEditing && (
+              <footer className="shrink-0 border-t border-border bg-card px-5 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-7">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={handleCancelEdit}
+                    disabled={isPending}
+                    className="sm:min-w-28"
+                  >
+                    Скасувати
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={isPending}
+                    className="sm:min-w-36"
+                  >
+                    {isPending ? (
+                      <>
+                        <Loader2
+                          aria-hidden="true"
+                          className="size-4 animate-spin"
+                        />
+                        Збереження…
+                      </>
+                    ) : (
+                      "Зберегти"
+                    )}
+                  </Button>
+                </div>
+              </footer>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog
         open={showDeleteDialog}
         onOpenChange={(open) => {
+          if (!open && isPending) return;
           setShowDeleteDialog(open);
-          if (open) setActionError(null);
+          setActionError(null);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Видалити запис?</AlertDialogTitle>
             <AlertDialogDescription>
-              Ця дія незворотна. Запис буде видалено назавжди.
+              Ця дія незворотна. Запис і його фото буде видалено назавжди.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {actionError && (
-            <p role="alert" className="text-sm text-destructive">
-              {actionError}
-            </p>
-          )}
+          {actionError && <FormMessage>{actionError}</FormMessage>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Скасувати</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              onClick={(event) => {
+                event.preventDefault();
+                handleDelete();
+              }}
               disabled={isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Видалення...
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  Видалення…
                 </>
               ) : (
                 "Видалити"
@@ -632,7 +1022,11 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
       <AlertDialog
         open={imageToDelete !== null}
         onOpenChange={(open) => {
-          if (!open && !isPending) setImageToDelete(null);
+          if (!open && isPending) return;
+          if (!open) {
+            setImageToDelete(null);
+            setActionError(null);
+          }
         }}
       >
         <AlertDialogContent>
@@ -642,22 +1036,24 @@ export function EntryCard({ entry, onUpdate }: EntryCardProps) {
               Фото буде остаточно видалено зі сховища.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {actionError && (
-            <p role="alert" className="text-sm text-destructive">
-              {actionError}
-            </p>
-          )}
+          {actionError && <FormMessage>{actionError}</FormMessage>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Скасувати</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteImage}
+              onClick={(event) => {
+                event.preventDefault();
+                handleDeleteImage();
+              }}
               disabled={isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Видалення...
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  Видалення…
                 </>
               ) : (
                 "Видалити фото"

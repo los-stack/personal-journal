@@ -1,15 +1,16 @@
 "use client";
 
-import React from "react"
-
-import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import { AuthLink } from "@/components/auth/auth-link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpen, Loader2, AlertCircle } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SignUpPage() {
   const [email, setEmail] = useState("");
@@ -19,8 +20,8 @@ export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
 
     if (password !== confirmPassword) {
@@ -34,10 +35,8 @@ export default function SignUpPage() {
     }
 
     setIsLoading(true);
-
     const supabase = createClient();
-
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -47,8 +46,8 @@ export default function SignUpPage() {
       },
     });
 
-    if (error) {
-      setError(error.message);
+    if (signUpError) {
+      setError(signUpError.message);
       setIsLoading(false);
       return;
     }
@@ -63,89 +62,70 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <BookOpen className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Створити акаунт
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Почніть вести свій особистий журнал
-          </p>
+    <AuthShell
+      kicker="Новий акаунт"
+      title="Створіть свій журнал"
+      subtitle="Кілька полів — і можна записувати перші думки."
+      footer={
+        <p className="text-center">
+          Вже маєте акаунт?{" "}
+          <AuthLink href="/auth/login">Увійти</AuthLink>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="vasha@poshta.ua"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            autoComplete="email"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="your@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Пароль</Label>
+          <PasswordInput
+            id="password"
+            placeholder="Мінімум 6 символів"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            autoComplete="new-password"
+            minLength={6}
+          />
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="password">Пароль</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="Мінімум 6 символів"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="new-password"
-            />
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirmPassword">Підтвердіть пароль</Label>
+          <PasswordInput
+            id="confirmPassword"
+            placeholder="Повторіть пароль"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            required
+            autoComplete="new-password"
+            minLength={6}
+          />
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Підтвердіть пароль</Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              placeholder="Повторіть пароль"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              autoComplete="new-password"
-            />
-          </div>
+        {error && <FormMessage>{error}</FormMessage>}
 
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {error}
-            </div>
+        <Button type="submit" className="w-full" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              Реєстрація…
+            </>
+          ) : (
+            "Зареєструватися"
           )}
-
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Реєстрація...
-              </>
-            ) : (
-              "Зареєструватися"
-            )}
-          </Button>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Вже є акаунт?{" "}
-          <Link
-            href="/auth/login"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Увійти
-          </Link>
-        </p>
-      </div>
-    </div>
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
