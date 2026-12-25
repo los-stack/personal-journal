@@ -2,6 +2,8 @@
 
 Мінімалістичний веб-додаток для щоденних текстових нотаток і фіксації думок з фокусом на швидкість запису, простоту та приватність.
 
+**Демо:** [personal-journal-nine-psi.vercel.app](https://personal-journal-nine-psi.vercel.app) — на сторінці входу є кнопка «Увійти в демо».
+
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)
 ![Supabase](https://img.shields.io/badge/Supabase-Database-green?style=flat-square&logo=supabase)
@@ -56,13 +58,16 @@ npm install
 
 ### Крок 3: Налаштування змінних середовища
 
-Створіть файл `.env.local` у корені проекту:
+Створіть файл `.env.local` у корені проекту (приклад — у `.env.example`):
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 # Необовʼязково: публічна адреса для Open Graph і Twitter (на Vercel визначається автоматично)
 NEXT_PUBLIC_SITE_URL=https://your-domain.vercel.app
+# Необовʼязково: демо-акаунт для кнопки швидкого входу
+NEXT_PUBLIC_DEMO_EMAIL=demo@example.com
+NEXT_PUBLIC_DEMO_PASSWORD=your-demo-password
 ```
 
 > Ці значення можна знайти у вашому Supabase проекті: **Settings → API**
@@ -91,6 +96,21 @@ npm run dev
 ```
 
 Відкрийте [http://localhost:3000](http://localhost:3000)
+
+### Демо-акаунт
+
+Якщо задано `NEXT_PUBLIC_DEMO_EMAIL` і `NEXT_PUBLIC_DEMO_PASSWORD`, на сторінці
+входу зʼявляється кнопка «Увійти в демо». Щоб створити демо-користувача (якщо
+його ще немає) і наповнити журнал прикладами записів, виконайте:
+
+```bash
+npm run seed:demo
+```
+
+Команда також очищає попередні записи демо-акаунта, тож її можна запускати
+повторно, щоб скинути спільне демо до початкового стану. Демо-акаунт спільний:
+зміни в ньому бачать інші відвідувачі, а email і пароль у налаштуваннях
+заблоковані.
 
 ## Структура проекту
 
@@ -125,6 +145,8 @@ npm run dev
 │   ├── actions.ts
 │   ├── types.ts
 │   └── utils.ts
+├── scripts/
+│   └── seed-demo.mjs
 ├── supabase/
 │   └── migrations/
 │       └── 20261123121500_create_journal_entries.sql
