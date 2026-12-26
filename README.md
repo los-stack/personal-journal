@@ -211,7 +211,6 @@ personal-journal/
 ├── docs/screenshots/
 ├── public/og-image.png
 ├── .github/
-│   ├── dependabot.yml
 │   └── workflows/ci.yml
 ├── .nvmrc                     # Node 24 для локальної розробки, CI і Vercel
 ├── LICENSE                    # MIT
@@ -303,7 +302,7 @@ npm run test:e2e
 
 Workflow `.github/workflows/ci.yml` запускається на `push` у `main` і на кожен pull request: `npm ci` → `lint` → `typecheck` → `npm test` → `build` → встановлення Chromium → Playwright smoke (`E2E_SKIP_BUILD=1`). Версія Node береться з `.nvmrc` (24), а workflow має лише `contents: read` дозволи. Збірка й тести використовують публічні тестові значення змінних і локальний mock-Supabase, тож реальні секрети в CI не потрібні. У разі падіння звіт Playwright зберігається артефактом на 7 днів.
 
-Гілка `main` захищена: зміни проходять через pull request із зеленим обовʼязковим статусом **Lint, types, tests, build, e2e**, потрібна актуальна гілка й лінійна історія; force-push, видалення гілки та обхід правил адміністратором заблоковані. Залежності npm і версії GitHub Actions оновлюються щотижня через Dependabot (`.github/dependabot.yml`).
+Гілка `main` захищена: зміни проходять через pull request із зеленим обовʼязковим статусом **Lint, types, tests, build, e2e**, потрібна актуальна гілка й лінійна історія; force-push, видалення гілки та обхід правил адміністратором заблоковані.
 
 ## Деплой
 
