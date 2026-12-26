@@ -314,3 +314,5 @@ Workflow `.github/workflows/ci.yml` запускається на `push` у `mai
 ## Ліцензія
 
 Проєкт поширюється за ліцензією [MIT](LICENSE) © 2026 Los Roman.
+
+Розроблено у співпраці з AI-асистентом.
